@@ -23,8 +23,8 @@ This guide details the step-by-step process for setting up the environment, inst
 
 
 
----
 
+## UseCase 1
 ## Section 1: Environment Setup
 
 ### 1. Directory Setup
@@ -303,6 +303,7 @@ npm info fabric-network@2.2.20
 ## Section 2: Network Deployment
 
 ### 1. Setup Project Files
+**Source Code:** [Download fabric-did-network.zip](https://drive.google.com/drive/folders/1R-EF_bAN0kpi9_CdOgd4RtImpbgLqFCr?usp=sharing)
 
 Unzip the project archive and navigate to the scripts directory.
 
@@ -734,6 +735,232 @@ The system performs a 3-step verification process:
 In this scenario, the verification fails at Step 3 because Israel is on Bangladesh's banned country list.
 
 ## 
+# SSI Credential Issuance & Verification Workflows
 
+This part outlines the procedures for **UseCase 2 (Passport Acquisition)**, **UseCase 3 (Visa Acquisition)**, and **UseCase 4 (Immigration Verification)**. These workflows utilize **ACA-Py (Aries Cloud Agent Python)** for credential exchange and **Hyperledger Fabric** as the decentralized trust registry.
+
+---
+
+## Prerequisites: Ngrok Setup
+
+Since ACA-Py agents require public endpoints to communicate with mobile wallets, we use **ngrok** to tunnel local ports.
+
+### 1. Installation & Authentication
+
+1. **Sign up:** Go to [ngrok.com](https://ngrok.com/) and retrieve your Auth Token.
+2. **Install on Ubuntu:**
+```bash
+curl -s https://ngrok-agent.s3.amazonaws.com/ngrok.asc | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc >/dev/null && echo "deb https://ngrok-agent.s3.amazonaws.com buster main" | sudo tee /etc/apt/sources.list.d/ngrok.list && sudo apt update && sudo apt install ngrok
+
+```
+
+
+3. **Authenticate:**
+```bash
+ngrok config add-authtoken <YOUR_AUTH_TOKEN>
+
+```
+
+
+
+### 2. Configuration
+
+We must configure ngrok to expose two specific ports: **8020** (Agent Endpoint) and **9999** (Webhooks).
+
+1. Locate the config file (Hidden file): `~/.config/ngrok/ngrok.yml`
+2. Edit the file and replace its content with the following:
+
+```yaml
+version: "2"
+authtoken: <YOUR_AUTH_TOKEN>
+tunnels:
+    acapy-agent:
+        addr: 8020
+        proto: http
+    acapy-webhooks:
+        addr: 9999
+        proto: http
+
+```
+
+### 3. Start Tunnel
+
+Run the following command to start the tunnels:
+
+```bash
+ngrok start --all
+
+```
+
+**Expected Output:**
+Copy the `https` URLs forwarding to port **8020** and **9999**. You will need these for the ACA-Py agents.
+
+```text
+Session Status                online
+Account                       sifat.jahan.sajin@g.bracu.ac.bd (Plan: Free)
+Version                       3.36.0
+Region                        India (in)
+Web Interface                 http://127.0.0.1:4040
+Forwarding                    https://1741-118-179-57-95.ngrok-free.app -> http://localhost:9999
+Forwarding                    https://b8be-118-179-57-95.ngrok-free.app -> http://localhost:8020
+
+Connections                   ttl     opn     rt1     rt5     p50     p90
+                              231     0       0.00    0.00    6.00    6.03
+
+```
+
+> **Note:** In this example:
+> * **AGENT_ENDPOINT:** `https://b8be-118-179-57-95.ngrok-free.app`
+> * **WEBHOOK_URL:** `https://1741-118-179-57-95.ngrok-free.app/webhooks`
+> 
+> 
+
+---
+
+## UseCase 2: Acquire Passport
+
+**Goal:** Issue a Verifiable Credential (Passport) from the Issuer to the Holder (Mobile Wallet).
+
+**Source Code:** [Download Passport-ACA-Py.zip](https://drive.google.com/drive/folders/1R-EF_bAN0kpi9_CdOgd4RtImpbgLqFCr?usp=sharing)
+
+### 1. Setup Controller
+
+Unzip the project and start the Node.js controller.
+
+```bash
+sudo apt install unzip
+unzip Passport-ACA-Py.zip
+
+# Navigate to Controller
+cd Passport-ACA-Py/Controller
+
+# Set Node Version
+nvm alias default 24.11.1
+nvm use 24.11.1
+
+# Install & Start
+npm i
+npm start
+
+```
+
+### 2. Run Faber Agent
+
+Open a **new terminal**, navigate to the python demo folder, and run the agent.
+
+```bash
+cd Passport-ACA-Py/aries-cloudagent-python/demo
+
+# Run Agent (Replace URLs with your actual Ngrok outputs)
+LEDGER_URL=http://test.bcovrin.vonx.io \
+AGENT_ENDPOINT=https://b8be-118-179-57-95.ngrok-free.app \
+WEBHOOK_URL=https://1741-118-179-57-95.ngrok-free.app/webhooks \
+./run_demo faber
+
+```
+
+---
+
+## UseCase 3: Acquire Visa
+
+**Goal:** Issue a Verifiable Credential (Visa) based on the possession of a valid Passport.
+
+**Source Code:** [Download Visa-ACA-Py.zip](https://drive.google.com/drive/folders/1R-EF_bAN0kpi9_CdOgd4RtImpbgLqFCr?usp=sharing)
+
+### 1. Setup Controller
+
+```bash
+unzip Visa-ACA-Py.zip
+
+# Navigate to Controller
+cd Visa-ACA-Py/Controller
+
+# Set Node Version
+nvm alias default 24.11.1
+nvm use 24.11.1
+
+# Install & Start
+npm i
+npm start
+
+```
+
+### 2. Run Faber Agent
+
+Open a **new terminal**, navigate to the python demo folder, and run the agent.
+
+```bash
+cd Visa-ACA-Py/aries-cloudagent-python/demo
+
+# Run Agent
+LEDGER_URL=http://test.bcovrin.vonx.io \
+AGENT_ENDPOINT=https://b8be-118-179-57-95.ngrok-free.app \
+WEBHOOK_URL=https://1741-118-179-57-95.ngrok-free.app/webhooks \
+./run_demo faber
+
+```
+
+---
+
+## UseCase 4: Immigration Verification
+
+**Goal:** Verify the traveler's Passport and Visa using the Fabric Blockchain as a Root of Trust.
+
+**Source Code:** [Download Immigration-ACA-Py.zip](https://drive.google.com/drive/folders/1R-EF_bAN0kpi9_CdOgd4RtImpbgLqFCr?usp=sharing)
+
+### 1. Setup Controller
+
+```bash
+unzip immigration-ACA-Py.zip
+
+# Navigate to Controller
+cd immigration-ACA-Py/Controller
+
+# Set Node Version
+nvm alias default 24.11.1
+nvm use 24.11.1
+
+# Install & Start
+npm i
+npm start
+
+```
+
+### 2. Run Faber Agent (Verifier)
+
+Open a **new terminal**, navigate to the python demo folder, and run the agent.
+
+```bash
+cd immigration-ACA-Py/aries-cloudagent-python/demo
+
+# Run Agent
+LEDGER_URL=http://test.bcovrin.vonx.io \
+AGENT_ENDPOINT=https://b8be-118-179-57-95.ngrok-free.app \
+WEBHOOK_URL=https://1741-118-179-57-95.ngrok-free.app/webhooks \
+./run_demo faber
+
+```
+
+---
+
+## The Verification Process
+
+NOTE: In Use Case 2 and 3, we acquired the Passport and Visa as Verifiable Credentials. In my case, the passport and visa issuer DIDs were:
+
+BD Passport Office DID: As8N1ikLNtDDrBGJ7pE5G4
+Argentina Passport Office DID: KwQpuCvxLc7ER7RHFYg36T
+Canadian Visa DID: YaHf64GDpoNHsy7RCMWdQH
+
+I added these to the Fabric blockchain in Use Case 1. During passport and visa verification, a proof request is generated. When I scan the QR code using the mobile wallet, the webhook retrieves the issuer DIDs from my passport and visa credentials and compares them with the stored DIDs in the Fabric blockchain (Trusted Issuer List). If the DID matches, the process proceeds; otherwise, it is rejected.
+
+### Trusted Issuers List
+
+The following DIDs have been recorded in the Fabric Blockchain (via Chaincode in UseCase 1):
+
+| Organization | Role | DID (Decentralized Identifier) |
+| --- | --- | --- |
+| **Bangladesh Passport Office** | Passport Issuer | `As8N1ikLNtDDrBGJ7pE5G4` |
+| **Argentina Passport Office** | Passport Issuer | `KwQpuCvxLc7ER7RHFYg36T` |
+| **Canadian Visa Authority** | Visa Issuer | `YaHf64GDpoNHsy7RCMWdQH` |
 
 
